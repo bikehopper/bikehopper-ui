@@ -2,7 +2,7 @@ import { useRef, useEffect } from 'react';
 import usePrevious from './usePrevious';
 
 // A ref that will be scrolled to when the component mounts, if populated.
-// The container in which to scroll must be an offset parent.
+// Center the anchor in its nearest vertical scroll container.
 //
 // If a key is passed, changing the key also scrolls to the ref.
 
@@ -22,30 +22,20 @@ export default function useScrollToRef<T extends HTMLElement, K = undefined>(
     }
 
     const anchor = scrollToRef.current;
-    if (anchor) {
-      let offsetTop = 0;
-      let el: Element = anchor;
-      let container: Element | null = null;
+    if (!anchor) return;
 
-      // Because anything positioned relative is an offset parent, we may have
-      // to iterate over multiple generations of offset parents to find one that
-      // is scrollable.
-
-      while (el instanceof HTMLElement && el.offsetParent) {
-        offsetTop += el.offsetTop;
-        el = el.offsetParent;
-        if (window.getComputedStyle(el).overflowY === 'scroll') {
-          // Found scroll container. Note that we use CSS, rather than scrollTopMax,
-          // to avoid skipping over a container that might be scrollable but just
-          // happens to fit its content on-screen now.
-          container = el;
-          break;
-        }
+    // The desktop sidebar uses overflow-y: auto and isn't an offset parent.
+    let container = anchor.parentElement;
+    while (container) {
+      const { overflowY } = window.getComputedStyle(container);
+      if (overflowY === 'auto' || overflowY === 'scroll') {
+        const rect = anchor.getBoundingClientRect();
+        const top = container.getBoundingClientRect().top + container.clientTop;
+        container.scrollTop +=
+          rect.top - top + (rect.height - container.clientHeight) / 2;
+        break;
       }
-      if (container) {
-        container.scrollTop =
-          offsetTop + anchor.clientHeight / 2 - container.clientHeight / 2;
-      }
+      container = container.parentElement;
     }
   }, [key, prevKey]);
 
